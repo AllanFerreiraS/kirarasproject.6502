@@ -12,6 +12,11 @@
 #define U32_SIZE	0x100000000
 #define U64_SIZE	0x10000000000000000
 
+#define KBYTE_1		0x400
+#define KBYTES_8	(KBYTE_1 * 0x08)
+#define KBYTES_16	(KBYTE_1 * 0x10)
+
+typedef void		u0;
 typedef uint8_t		u8;
 typedef	uint16_t	u16;
 typedef uint32_t	u32;

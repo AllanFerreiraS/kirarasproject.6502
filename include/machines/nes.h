@@ -1,10 +1,10 @@
 #ifndef _NES_H_
 #define _NES_H_
 
-#include "./../../include/hardwares/cpu6502.h"
-#include "./../../include/hardwares/memory_16.h"
-#include "./../../include/buses.h"
-#include "./../../include/utils.h"
+#include "./../include/chips/cpu6502.h"
+#include "./../include/chips/memory_16.h"
+#include "./../include/buses.h"
+#include "./../include/utils.h"
 
 struct nes {
 	struct cpu6502 	cpu;

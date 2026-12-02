@@ -1,12 +1,3 @@
-#----------------------------
-#	Bin Programs
-#----------------------------
-CC = gcc
-# C_DEFINES
-CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
-CA65 = ca65
-LD65 = ld65
-RM = rm
 
 #----------------------------
 #	   Folders
@@ -18,12 +9,13 @@ $(BUILD_DIR):
 #----------------------------
 #	   SOURCES
 #----------------------------
-SRC_PATH = ./../../../src
-FRONTEND_PATH = ./../../../frontend
+ROOT_PATH = ./../../..
+SRC_PATH = $(ROOT_PATH)/src
+FRONTEND_PATH = $(ROOT_PATH)/frontend
 
 SRC_CORE = \
-	$(SRC_PATH)/hardwares/cpu6502.c \
-	$(SRC_PATH)/hardwares/memory.c
+	$(SRC_PATH)/chips/cpu6502.c \
+	$(SRC_PATH)/chips/memory.c
 
 SRC_FRONTEND = \
 	$(FRONTEND_PATH)/disassemble/disassemble.c
@@ -31,18 +23,28 @@ SRC_FRONTEND = \
 #----------------------------
 #	   Files
 #----------------------------
-F_C_MAIN = test_disasm
+F_C_MAIN = disasm_test
 F_ASM = disasm
+
+#----------------------------
+#	Bin Programs
+#----------------------------
+CC = gcc
+CINCLUDES = -I$(ROOT_PATH)
+# C_DEFINES
+CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
+CA65 = ca65
+LD65 = ld65
 
 #----------------------------
 #      Make Executables
 #----------------------------
-all: test_disasm rom_disasm
+all: disasm_test disasm_rom
 
-test_disasm: $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) $(SRC_FRONTEND) -o $(BUILD_DIR)/$(F_C_MAIN)
+disasm_test: $(BUILD_DIR)
+	$(CC) $(CINCLUDES) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) $(SRC_FRONTEND) -o $(BUILD_DIR)/$(F_C_MAIN).bin
 
-rom_disasm: $(BUILD_DIR)
+disasm_rom: $(BUILD_DIR)
 	$(CA65) -l $(F_ASM).lst $(F_ASM).ca65
 	$(LD65) $(F_ASM).o -o $(BUILD_DIR)/$(F_ASM).bin -C $(F_ASM).cfg
 	rm ./*.o

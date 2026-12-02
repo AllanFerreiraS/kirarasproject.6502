@@ -48,13 +48,13 @@ static u8 previous_painel_data[PAINEL_DATA_LEN] = {0};
  */
 
 
-void update_previous_painel_data(struct memory * mem)
+static u0 update_previous_painel_data(struct memory * mem)
 {
 	for (u16 i = 0; i < PAINEL_DATA_LEN; i++)
 		previous_painel_data[i] = memory_read(mem, i);
 }
 
-void drawn_border()
+static u0 drawn_border()
 {
 	tui_erase_screen(ERASE_ENTIRE_SCREEN);
 	tui_move_cursor_home();
@@ -68,7 +68,7 @@ void drawn_border()
 	}
 }
 
-void drawn_painel_data(struct memory * mem)
+static u0 drawn_painel_data(struct memory * mem)
 {
 	u8	line_pos = ZERO_PAGE_LINE;
 	u8 col_pos = ZERO_PAGE_COLUMN + 1;
@@ -102,7 +102,7 @@ void drawn_painel_data(struct memory * mem)
 	}
 }
 
-void drawn_registers(struct cpu6502 *cpu)
+static u0 drawn_registers(struct cpu6502 *cpu)
 {
 	u8 line_pos = REGISTERS_LINE;
 	u8 col_pos = REGISTERS_COLUMN + 1;
@@ -168,7 +168,7 @@ void drawn_registers(struct cpu6502 *cpu)
 	tui_terminal_color_default();
 }
 
-void drawn_cursor_rest_panel(u8 stop)
+static u0 drawn_cursor_rest_panel(u8 stop)
 {
 	u8 line_pos = CURSOR_REST_LINE;
 	u8 col_pos = CURSOR_REST_COLUMN + 1;
@@ -178,9 +178,10 @@ void drawn_cursor_rest_panel(u8 stop)
 	tui_colorful_print("Press any key to continue. (\'q\' to exit): ",COLOR_BACK_BLUE);
 	if (stop)
 		stop_flag = getchar();
+	UNUSED(stop_flag);
 }
 
-void drawn_asm_text(struct disasm_list *asm_list, u32 index)
+static u0 drawn_asm_text(struct disasm_list *asm_list, u32 index)
 {
 	u8 line_pos	= ASM_LINE;
 	u8 col_pos 	= ASM_COLUM + 1;
@@ -226,7 +227,7 @@ void drawn_asm_text(struct disasm_list *asm_list, u32 index)
 
 // PUBLIC FUNCTIONS
 
-void debugger_print_formated_flags(const char *label, u8 flag)
+u0 debugger_print_formated_flags(const char *label, u8 flag)
 {
 	char *formated = "NV1BDIZC";
 	u8 mask = (1) << 7;
@@ -244,7 +245,7 @@ void debugger_print_formated_flags(const char *label, u8 flag)
 	}
 }
 
-void debugger_terminal_run(struct cpu6502 *cpu, struct memory * mem, struct disasm_list *asm_list, u8 stop)
+u0 debugger_terminal_run(struct cpu6502 *cpu, struct memory * mem, struct disasm_list *asm_list, u8 stop)
 {
 	drawn_border();
 
@@ -263,12 +264,12 @@ void debugger_terminal_run(struct cpu6502 *cpu, struct memory * mem, struct disa
 		usleep(13 * 1000);
 }
 
-void debugger_terminal_prepare()
+u0 debugger_terminal_prepare()
 {
 	tui_terminal_init();
 }
 
-void debugger_terminal_finish()
+u0 debugger_terminal_finish()
 {
 	tui_terminal_cleanup();
 }

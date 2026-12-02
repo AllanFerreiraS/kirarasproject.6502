@@ -1,7 +1,5 @@
-
-// disasm6502 O NOME
 #include "./disassemble.h"
-#include "./../../include/hardwares/cpu6502.h"
+#include "./../../include/chips/cpu6502.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -26,8 +24,7 @@
  * -> Show properly OPCODES that uses the Accumulator Addr Mode
  */
 
-
-u8 is_opcode_branch(u8 opcode)
+static u8 is_opcode_branch(u8 opcode)
 {
 	if (opcode == OPCODE_BCC)
 		return true;
@@ -48,7 +45,7 @@ u8 is_opcode_branch(u8 opcode)
 	return false;
 }
 
-void get_str_opcode_arg(char *buffer, u8 *rom, u8 addr_mode, u32 *index, u32 last_index)
+static u0 get_str_opcode_arg(char *buffer, u8 *rom, u8 addr_mode, u32 *index, u32 last_index)
 {
 	u16 op_arg;
 
@@ -65,52 +62,52 @@ void get_str_opcode_arg(char *buffer, u8 *rom, u8 addr_mode, u32 *index, u32 las
 			break;
 
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "#$%02x", op_arg);
+		(u0) sprintf(buffer, "#$%02x", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_ZERO_PAGE_CODE:
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "$%02x", op_arg);
+		(u0) sprintf(buffer, "$%02x", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_ZERO_PAGE_X_CODE:
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "$%02x,X", op_arg);
+		(u0) sprintf(buffer, "$%02x,X", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_ZERO_PAGE_Y_CODE:
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "$%02x,Y", op_arg);
+		(u0) sprintf(buffer, "$%02x,Y", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_ABSOLUTE_CODE:
 		op_arg = (((u16) rom[(*index) + 1]) << 8) | ((u16) rom[(*index)]);
-		(void) sprintf(buffer, "$%04x", op_arg);
+		(u0) sprintf(buffer, "$%04x", op_arg);
 		(*index) = (*index) + 2;
 		break;
 	case CPU6502_ADDR_MODE_ABSOLUTE_X_CODE:
 		op_arg = (((u16) rom[(*index) + 1]) << 8) | ((u16) rom[(*index)]);
-		(void) sprintf(buffer, "$%04x,X", op_arg);
+		(u0) sprintf(buffer, "$%04x,X", op_arg);
 		(*index) = (*index) + 2;
 		break;
 	case CPU6502_ADDR_MODE_ABSOLUTE_Y_CODE:
 		op_arg = (((u16) rom[(*index) + 1]) << 8) | ((u16) rom[(*index)]);
-		(void) sprintf(buffer, "$%04x,Y", op_arg);
+		(u0) sprintf(buffer, "$%04x,Y", op_arg);
 		(*index) = (*index) + 2;
 		break;
 	case CPU6502_ADDR_MODE_INDIRECT_CODE:
 		op_arg = (((u16) rom[(*index) + 1]) << 8) | ((u16) rom[(*index)]);
-		(void) sprintf(buffer, "($%04x)", op_arg);
+		(u0) sprintf(buffer, "($%04x)", op_arg);
 		(*index) = (*index) + 2;
 		break;
 	case CPU6502_ADDR_MODE_INDIRECT_X_CODE:
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "($%02x,X)", op_arg);
+		(u0) sprintf(buffer, "($%02x,X)", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_INDIRECT_Y_CODE:
 		op_arg = (u16) rom[(*index)];
-		(void) sprintf(buffer, "($%02x),Y", op_arg);
+		(u0) sprintf(buffer, "($%02x),Y", op_arg);
 		(*index)++;
 		break;
 	case CPU6502_ADDR_MODE_IMPLIED_CODE:
@@ -120,14 +117,14 @@ void get_str_opcode_arg(char *buffer, u8 *rom, u8 addr_mode, u32 *index, u32 las
 		// Special cases:
 		if ( rom[(*index) - 1] == OPCODE_JSR ) {
 			op_arg = (((u16) rom[(*index) + 1]) << 8) | ((u16) rom[(*index)]);
-			(void) sprintf(buffer, "$%04x", op_arg);
+			(u0) sprintf(buffer, "$%04x", op_arg);
 			(*index) = (*index) + 2;
 			break;
 		}
 		// If it is a BRANCH
 		if ( is_opcode_branch(rom[(*index) - 1]) ) {
 			op_arg = ((u16) last_index + (u16) 2) + (i8) rom[(*index)];
-			(void) sprintf(buffer, "$%04x", op_arg);
+			(u0) sprintf(buffer, "$%04x", op_arg);
 			(*index)++;
 			break;
 		}
@@ -141,6 +138,12 @@ void get_str_opcode_arg(char *buffer, u8 *rom, u8 addr_mode, u32 *index, u32 las
 	}
 }
 
+
+
+
+
+
+// Public Functions
 struct disasm_list disasm(u8 *rom, u32 rom_size)
 {
 	char 		*op_name;
@@ -157,10 +160,10 @@ struct disasm_list disasm(u8 *rom, u32 rom_size)
 	while (index < rom_size) {
 
 		opcode_index = index; // Get actual OPCODE position
-		(void) cpu6502_opcode_get_infos(rom[opcode_index], &op_name, &mode_name, &mode_code);
+		(u0) cpu6502_opcode_get_infos(rom[opcode_index], &op_name, &mode_name, &mode_code);
 
 		get_str_opcode_arg(str_opcode_arg_buffer, rom, mode_code, &index, opcode_index);
-		(void) sprintf(str_assembly, "0x%08x:  %s %s \t;%s", opcode_index, op_name, str_opcode_arg_buffer, mode_name);
+		(u0) sprintf(str_assembly, "0x%08x:  %s %s \t;%s", opcode_index, op_name, str_opcode_arg_buffer, mode_name);
 
 		if (! disasm_alloc_code(&list, opcode_index, str_assembly) ) {
 			perror("Memory Allocation");

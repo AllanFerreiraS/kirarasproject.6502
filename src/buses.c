@@ -16,7 +16,7 @@ u8 buses_openbus(struct buses *bus)
 	return bus->previous_data;
 }
 
-void buses_update_previous_data(struct buses *bus, u8 last_data)
+u0 buses_update_previous_data(struct buses *bus, u8 last_data)
 {
 	bus->previous_data = last_data;
 }

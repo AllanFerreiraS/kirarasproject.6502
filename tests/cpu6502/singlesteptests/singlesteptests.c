@@ -1,5 +1,27 @@
-#include "./../../../emulators/machine_test/machine_test.h"
-#include "./../../../thirdparty/cJson/cJSON.h"
+/*
+ * singlesteptests.c The SingleStepTests
+ *
+ * The purpose of the singlesteptest is to test individualy the opcodes of the
+ * cpu 6502 and its derivatives. Each opcode is tested with 10000 tests scenario.
+ *
+ * The actual SingleStepTests (link below) tests all opcodes from 0x00 to 0xFF,
+ * but at the momment, I will not implemment the illegal opcodes, so I'm filtering the list to
+ * use only the legal opcodes. Changes may be made in future changes.
+ *
+ * How to use it:
+ * - Make sure you have all the json content inside the folder 'sources'. See the README.md for
+ *	more informations.
+ * - Inside the folder 'singlesteptests' run 'make all'.
+ * - run ./singlesteptests.bin to read the help message.
+ *
+ * Sources:
+ * - SingleStepTests by SingleStepTests: https://github.com/SingleStepTests/65x02
+ * - 6502-OPCODES by andrewthecodertx: https://github.com/andrewthecodertx/6502-OPCODES
+ *
+ */
+
+#include "./tests/machines/machine_test/machine_test.h"
+#include "./thirdparty/cJson/cJSON.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -16,42 +38,47 @@ typedef struct {
 
 // Store the name of the test and what error occurred.
 typedef struct {
-	char * test_name;
-	char * error;
+	char *test_name;
+	char *error;
 } feedback;
 
 extern u16 c_cycles[3 * 256];
 extern u16 c_cycles_i;
 
 // Others Function
-static char	*allocate_message_error(void);
-static void 	set_reg_error(const char *reg_name, uint64_t got, uint64_t expected, char **error_message);
+static char *allocate_message_error(u0);
+static u0 set_reg_error(const char *reg_name, uint64_t got, uint64_t expected, char **error_message);
 
 // JSON ACCESS
-static char 	*get_json_content(const char *filename);
-static u8 	get_json_test_name(cJSON **test, char **test_name);
-static u8 	get_json_legal_opcodes(u8 *arr, u16 *size);
-static u8 	store_json_cycles(cJSON **test, u16 **cycles_expected, u16 *cycles_size);
-static u8 	store_json_processor_content(struct cpu6502 *processor, cJSON **test, const char *field);
-static u8 	store_json_memory_content(struct memory *m, cJSON **test, const char *field);
+static char *get_json_content(const char *filename);
+static u8 get_json_test_name(cJSON **test, char **test_name);
+static u8 get_json_legal_opcodes(u8 *arr, u16 *size);
+static u8 store_json_cycles(cJSON **test, u16 **cycles_expected, u16 *cycles_size);
+static u8 store_json_processor_content(struct cpu6502 *processor, cJSON **test, const char *field);
+static u8 store_json_memory_content(struct memory *m, cJSON **test, const char *field);
 
 // Comparisons
-static u8 	compare_processor(struct cpu6502 *p_cpu, struct cpu6502 *p_expected, char **error_message);
-static u8 	compare_memory(struct memory *m_mem, struct memory *m_expected, char **error_message);
-static u8 	compare_cycles(u16 *cycles, u16 size, u16 *cycles_expected, u16 size_expected, char **error_message);
-
+static u8 compare_processor(struct cpu6502 *p_cpu, struct cpu6502 *p_expected, char **error_message);
+static u8 compare_memory(struct memory *m_mem, struct memory *m_expected, char **error_message);
+static u8 compare_cycles(u16 *cycles, u16 size, u16 *cycles_expected, u16 size_expected, char **error_message);
 
 // Init process
-static void 	free_feedbacks(feedback *f, u16 size);
-static void 	print_results(passed_failed_counter counter, feedback *feedbacks);
-static u8 	init_test(struct cpu6502 *p_cpu, struct cpu6502 *p_expected, struct memory *m_mem, struct memory *m_expected, cJSON **root);
+static u0 free_feedbacks(feedback *f, u16 size);
+static u0 print_results(passed_failed_counter counter, feedback *feedbacks);
+static u8 init_test(struct cpu6502 *p_cpu, struct cpu6502 *p_expected, struct memory *m_mem, struct memory *m_expected, cJSON **root);
 
 // Main
-static u8 	all_files_test(struct machine_test *emulator, struct machine_test *emulator_expected);
-static u8 	single_file_test(const char *file, struct machine_test *emulator, struct machine_test *emulator_expected);
+static u8 check_input(const char *chosen_test);
+static u8 all_files_test(const char *chosen_test, struct machine_test *emulator, struct machine_test *emulator_expected);
+static u8 single_file_test(const char *chosen_test, const char *file, struct machine_test *emulator, struct machine_test *emulator_expected);
 
 
-void u8_decimal_to_binary_string(u8 v, char *b)
+
+
+
+
+
+static u0 u8_decimal_to_binary_string(u8 v, char *b)
 {
 	u8 i = 0;
 	u8 mask = 1;
@@ -62,7 +89,7 @@ void u8_decimal_to_binary_string(u8 v, char *b)
 
 }
 
-static char *allocate_message_error(void)
+static char *allocate_message_error(u0)
 {
 	return (char *) malloc(ERROR_MESSAGE_SIZE);
 }
@@ -107,7 +134,7 @@ static u8 get_json_legal_opcodes(u8 *arr, u16 *size)
 		arr[i] = 0;
 	*size = 0;
 
-	char * content = get_json_content("./list_6502_opcodes/opcodes.json");
+	char * content = get_json_content("./sources/list_6502_opcodes/opcodes.json");
 	if (content == NULL) {
 		fprintf(stderr, "%s get_json_legal_opcodes() -> File \'./list_6502_opcodes/opcodes.json\' not found.\n", FILE_LABEL_ERROR);
 		return false;
@@ -278,7 +305,7 @@ static u8 store_json_memory_content(struct memory *m, cJSON **test, const char *
 	return true;
 }
 
-static void set_reg_error(const char *reg_name, uint64_t got, uint64_t expected, char **error_message)
+static u0 set_reg_error(const char *reg_name, uint64_t got, uint64_t expected, char **error_message)
 {
 	*error_message = allocate_message_error();
 	char got_bin[9] = {0};
@@ -367,14 +394,14 @@ static u8 compare_cycles(u16 *cycles, u16 size, u16 *cycles_expected, u16 size_e
 	return true;
 }
 
-static void free_feedbacks(feedback *f, u16 size)
+static u0 free_feedbacks(feedback *f, u16 size)
 {
 	for (u16 i = 0; i < size; i++)
 		if (f[i].error != NULL)
 			free(f[i].error);
 }
 
-static void print_results(passed_failed_counter counter, feedback *feedbacks)
+static u0 print_results(passed_failed_counter counter, feedback *feedbacks)
 {
 	char flag;
 
@@ -487,7 +514,16 @@ goto_end:
 	return true;
 }
 
-static u8 all_files_test(struct machine_test *emulator, struct machine_test *emulator_expected)
+static u8 check_input(const char *chosen_test)
+{
+	if ( strcmp(chosen_test, "6502") == 0 )
+		return true;
+	else if ( strcmp(chosen_test, "nes6502") == 0 )
+		return true;
+	return false;
+}
+
+static u8 all_files_test(const char *chosen_test, struct machine_test *emulator, struct machine_test *emulator_expected)
 {
 	u8  return_status = true;
 	u8  arr[U8_SIZE] = {0};
@@ -500,7 +536,7 @@ static u8 all_files_test(struct machine_test *emulator, struct machine_test *emu
 	for (u16 i = 0; i < arr_size; i++) {
 
 		char *filename = allocate_message_error();
-		snprintf(filename, ERROR_MESSAGE_SIZE, "./v1/%02x.json", arr[i]);
+		snprintf(filename, ERROR_MESSAGE_SIZE, "./sources/%s/%02x.json", chosen_test, arr[i]);
 
 		printf("%s OPCODE %02x selected for test.\n", FILE_LABEL, arr[i]);
 
@@ -538,11 +574,11 @@ free_memory:
 	return true;
 }
 
-static u8 single_file_test(const char *file, struct machine_test *emulator, struct machine_test *emulator_expected)
+static u8 single_file_test(const char *chosen_test, const char *file, struct machine_test *emulator, struct machine_test *emulator_expected)
 {
 	u8	return_status = true;
 	char	*filename = allocate_message_error(); // Preguiça de mudar o nome da função...
-	snprintf(filename, ERROR_MESSAGE_SIZE, "./v1/%s.json", file);
+	snprintf(filename, ERROR_MESSAGE_SIZE, "./sources/%s/%s.json", chosen_test, file);
 	char	*content = get_json_content(filename);
 
 	if (content == NULL) {
@@ -570,20 +606,33 @@ free_memory:
 	return return_status;
 }
 
-int main (int argc, char *argv[])
+int main (int argc, const char *argv[])
 {
-	if (argc <= 1) {
-		fprintf(stderr, "%s Specify the opcode in hexadecimal (without \'0x\').\n", FILE_LABEL_ERROR);
-		fprintf(stderr, "\tPS: If you want to run all OPCPDES, just type \'all\' as an argument.\n");
+	if ((argc <= 2) || (! check_input(argv[1]))) {
+		fprintf(stderr, "%s Incorrect arguments!\n", FILE_LABEL_ERROR);
+		fprintf(stderr, "Argument: ./singlesteptests.bin [TEST_TYPE] [OPCODE or ALL]\n");
+		fprintf(stderr, "TEST_TYPE:  6502 or nes6502\n");
+		fprintf(stderr, "If you want to run a single opcode, type the opcode value without the \'0x\'\n");
+		fprintf(stderr, "\tExample: ./singlesteptests nes6502 a9\n");
+		fprintf(stderr, "If you want to run all opcodes, type \'all\'\n");
+		fprintf(stderr, "\tExample: ./singlesteptests 6502 all\n");
 		exit(EXIT_FAILURE);
 	}
 
+	const char *chosen_test = argv[1];
+	const char *opcode_test = argv[2];
+
 	u8	return_status = true;
-	struct	cpu6502	p_cpu, p_expected;
-	struct	memory	m_mem, m_expected;
+	struct	cpu6502	p_cpu = {0}, p_expected = {0};
+	struct	memory	m_mem = {0}, m_expected = {0};
 	struct	machine_test emu = { .cpu = p_cpu, .ram = m_mem };
 	struct	machine_test emu_expected = { .cpu = p_expected, .ram = m_expected };
 	enum	memory_errno mstatus;
+
+	if (strcmp(chosen_test, "6502") == 0)
+		emu.cpu.derivative = CPU6502_DERIVATIVE_6502;
+	else if (strcmp(chosen_test, "nes6502") == 0)
+		emu.cpu.derivative = CPU6502_DERIVATIVE_RICOH2A03_7;
 
 	mstatus = memory_alloc(&(emu.ram), MEMORY_TYPE_RAM, MEMORY_TARGET_PGR, U16_SIZE);
 
@@ -625,14 +674,14 @@ int main (int argc, char *argv[])
 	cpu6502_init_manual(&(emu.cpu), 0x0000);
 	cpu6502_init_manual(&(emu_expected.cpu), 0x0000);
 
-	if ( strcmp(argv[1], "all") == 0 ) {
-		if (! all_files_test(&emu, &emu_expected) ) {
+	if ( strcmp(opcode_test, "all") == 0 ) {
+		if (! all_files_test(chosen_test, &emu, &emu_expected) ) {
 			fprintf(stderr, "%s all_files_test() returned false.\n", FILE_LABEL_ERROR);
 			return_status = false;
 			goto free_memory;
 		}
 	} else {
-		if (! single_file_test(argv[1], &emu, &emu_expected) ) {
+		if (! single_file_test(chosen_test, opcode_test, &emu, &emu_expected) ) {
 			fprintf(stderr, "%s single_file_test() returned false.\n", FILE_LABEL_ERROR);
 			return_status = false;
 			goto free_memory;
@@ -647,4 +696,3 @@ free_memory:
 
 	return 0;
 }
-

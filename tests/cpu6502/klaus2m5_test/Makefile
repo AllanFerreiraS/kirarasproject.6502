@@ -1,14 +1,4 @@
 #----------------------------
-#	Bin Programs
-#----------------------------
-CC = gcc
-# C_DEFINES = -DFRONTEND_DEBUGGER
-CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
-CA65 = ca65
-LD65 = ld65
-RM = rm
-
-#----------------------------
 #	   Folders
 #----------------------------
 BUILD_DIR = ./build
@@ -18,22 +8,33 @@ $(BUILD_DIR):
 #----------------------------
 #	   SOURCES
 #----------------------------
-SRC_PATH = ./../../../src
-EMULATOR_PATH = ./../../../emulators
+ROOT_PATH = ./../../..
+SRC_PATH = $(ROOT_PATH)/src
+TESTS_PATH = $(ROOT_PATH)/tests
 
 SRC_CORE = \
-	$(SRC_PATH)/hardwares/cpu6502.c \
-	$(SRC_PATH)/hardwares/memory.c \
-	$(EMULATOR_PATH)/machine_test/machine_test.c
+	$(SRC_PATH)/chips/cpu6502.c \
+	$(SRC_PATH)/chips/memory.c \
+	$(TESTS_PATH)/machines/machine_test/machine_test.c
 
 #----------------------------
 #	   Files
 #----------------------------
-F_C_MAIN = test_klaus2m5
+F_C_MAIN = klaus2m5_test
 F_ASM_INTERRUPT = 6502_interrupt_test
 F_ASM_FUNCTIONAL = 6502_functional_test
 F_ASM_DECIMAL = 6502_decimal_test
 F_KLAUS_CFG = klaus2m5_test.cfg
+
+#----------------------------
+#	Bin Programs
+#----------------------------
+CC = gcc
+CINCLUDES = -I$(ROOT_PATH)
+# C_DEFINES = -DFRONTEND_DEBUGGER
+CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
+CA65 = ca65
+LD65 = ld65
 
 #----------------------------
 #      Make Executables
@@ -41,7 +42,7 @@ F_KLAUS_CFG = klaus2m5_test.cfg
 all: test_klaus2m5 rom_interrupt rom_functional rom_decimal
 
 test_klaus2m5:
-	$(CC) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) -o $(BUILD_DIR)/$(F_C_MAIN)
+	$(CC) $(CINCLUDES) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) -o $(BUILD_DIR)/$(F_C_MAIN).bin
 
 rom_interrupt:
 	$(CA65) -l $(F_ASM_INTERRUPT).lst $(F_ASM_INTERRUPT).ca65

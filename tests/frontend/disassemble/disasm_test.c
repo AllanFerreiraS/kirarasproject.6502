@@ -1,21 +1,38 @@
-#include "./../../../frontend/disassemble/disassemble.h"
-#include "./../../../include/hardwares/memory.h"
+/*
+ * disasm_test.c - Testing the Frontend Disassemble
+ *
+ * The purpose of this test is to check if the frontend disassemble is converting
+ * machine code to readable assembly.
+ *
+ * How to run:
+ * - cd to the 'disassemble' folder
+ * - Execute 'make all'
+ * - cd to the 'build' folder
+ * - Execute './disasm_test.bin' to see the help message
+ *
+ * If you want to add and test with another rom file, you'll have to change the Makefile.
+ *
+ */
+
+#include "./frontend/disassemble/disassemble.h"
+#include "./include/chips/memory.h"
 #include <stdio.h>
 #include <unistd.h>
 
 #define DISASM_TEST_LABEL_ERROR	"[Disassemble Test Error]:"
 #define DISASM_TEST_LABEL	"[Disassemble Test]:"
-#define	MEM_ADDR			0x8000
-#define OPCODE_INDEX			0x8000
+#define FILE_OFFSET		0x0000
+#define	MEM_ADDR		0x8000
+#define OPCODE_INDEX		0x8000
 
 int main(int argc, const char *argv[])
 {
-	const char 		*file_test;
-	struct memory		mem;
-	enum   memory_errno	memorystatus;
-	struct disasm_list	asm_list;
-	struct disasm_code	*asm_code;
-	u32 		index_current_opcode = 0;
+	const	char 		*file_test;
+	struct	memory		mem;
+	enum	memory_errno	memorystatus;
+	struct	disasm_list	asm_list;
+	struct	disasm_code	*asm_code;
+	u32	index_current_opcode = 0;
 
 	if (argc <= 1) {
 		fprintf(stderr, "%s The path for the bin file is required.\n", DISASM_TEST_LABEL_ERROR);
@@ -43,12 +60,20 @@ int main(int argc, const char *argv[])
 		exit(EXIT_FAILURE);
 	}
 
-	memorystatus =  memory_rom_burn(&mem, file_test, MEM_ADDR);
-	if (memorystatus != MEMORY_ERRNO_OK) {
-		fprintf(stderr, "%s memory_rom_burn() -> File \'%s\' not found.\n", DISASM_TEST_LABEL_ERROR, file_test);
+	memorystatus =  memory_rom_burn(&mem, file_test, FILE_OFFSET, MEM_ADDR);
+	if (memorystatus == MEMORY_ERRNO_SEGFAULT) {
+		fprintf(stderr, "%s Segfaul.t\n", DISASM_TEST_LABEL_ERROR);
+		return false;
+	} else if (memorystatus == MEMORY_ERRNO_FILE_NULL) {
+		fprintf(stderr, "%s \'%s\' is NULL.\n", DISASM_TEST_LABEL_ERROR, file_test);
+		return false;
+	} else if (memorystatus == MEMORY_ERRNO_FSEEK_FAILED) {
+		fprintf(stderr, "%s fseek failed.\n", DISASM_TEST_LABEL_ERROR);
+		return false;
+	} else if (memorystatus == MEMORY_ERRNO_FREAD_FAILED) {
+		fprintf(stderr, "%s fread failed.\n", DISASM_TEST_LABEL_ERROR);
 		return false;
 	}
-
 
 	// Get the disassembled ROM
 	asm_list = disasm(mem.data, mem.size);

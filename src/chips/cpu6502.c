@@ -15,26 +15,34 @@
  * A bug in the Indirect Addressing Mode is also simulated. When a page wrapper is required, instead
  * of changing to the next page, the page remains the same.
  *
- * How to include:
- * Take a look at the cpu6502.h and in the examples file.
+ * The cpu6502 can also emulate 6502 derivatives. For example:
+ * - The Ricoh2A03/7 does not have Decimal mode.
+ * Depending on the derivative, the behavior is applied in the bus level, not cpu level.
  *
- * References:	https://www.nesdev.org/wiki/CPU			(A lot of information about the 6502 processor)
- *		https://github.com/SingleStepTests/65x02	(Helped me implementing accurate cycles)
+ * How to include:
+ * - #include "./includes/chips/cpu6502.h"
+ *
+ * How to use:
+ * - Check the 'Examples' folder.
+ *
+ * References:
+ * - https://www.nesdev.org/wiki/CPU (A lot of information about the 6502 processor)
+ * - https://github.com/SingleStepTests/65x02 (Helped me implementing accurate cycles)
+ *
  */
 
-#include "./../../include/hardwares/cpu6502.h"
+#include "./../../include/chips/cpu6502.h"
 #include <stdio.h>
 #include <string.h>
 
 /*
  * LATER CHECKS:
  * -> processor_6502_execute_opcode has to handle UNKOWN OPCODES
- * -> Decimal. Affects the D Flag: CLD, PLP, RTI, and SED. (BRK)
  */
 
 // Function Pointers to handle Addressing Modes and Opcodes.
 typedef u16  (*addr_fn) (struct cpu6502 *cpu, u8 force_oops);
-typedef void (*op_fn) (struct cpu6502 *cpu, u16 addr);
+typedef u0 (*op_fn) (struct cpu6502 *cpu, u16 addr);
 
 struct opcode_entry {
 	const char	*op_name;
@@ -45,8 +53,8 @@ struct opcode_entry {
 };
 
 // Bus
-static u8   cpu6502_read(struct cpu6502 *cpu, u16 address);
-static void cpu6502_write(struct cpu6502 *cpu, u16 address, u8 data);
+static u8 cpu6502_read(struct cpu6502 *cpu, u16 address);
+static u0 cpu6502_write(struct cpu6502 *cpu, u16 address, u8 data);
 
 // Addressing Mode Functions
 static u16 mode_immediate(struct cpu6502 *cpu, u8 force_oops);
@@ -64,99 +72,99 @@ static u16 mode_relative(struct cpu6502 *cpu, u8 force_oops);
 
 // OPCODE Functions
 // Access:
-static void op_lda(struct cpu6502 *cpu, u16 addr);
-static void op_ldx(struct cpu6502 *cpu, u16 addr);
-static void op_ldy(struct cpu6502 *cpu, u16 addr);
-static void op_sta(struct cpu6502 *cpu, u16 addr);
-static void op_stx(struct cpu6502 *cpu, u16 addr);
-static void op_sty(struct cpu6502 *cpu, u16 addr);
+static u0 op_lda(struct cpu6502 *cpu, u16 addr);
+static u0 op_ldx(struct cpu6502 *cpu, u16 addr);
+static u0 op_ldy(struct cpu6502 *cpu, u16 addr);
+static u0 op_sta(struct cpu6502 *cpu, u16 addr);
+static u0 op_stx(struct cpu6502 *cpu, u16 addr);
+static u0 op_sty(struct cpu6502 *cpu, u16 addr);
 // Transfer:
-static void op_tax(struct cpu6502 *cpu, u16 addr);
-static void op_tay(struct cpu6502 *cpu, u16 addr);
-static void op_txa(struct cpu6502 *cpu, u16 addr);
-static void op_tya(struct cpu6502 *cpu, u16 addr);
+static u0 op_tax(struct cpu6502 *cpu, u16 addr);
+static u0 op_tay(struct cpu6502 *cpu, u16 addr);
+static u0 op_txa(struct cpu6502 *cpu, u16 addr);
+static u0 op_tya(struct cpu6502 *cpu, u16 addr);
 // Arithmetic:
-static void op_adc(struct cpu6502 *cpu, u16 addr);
-static void op_sbc(struct cpu6502 *cpu, u16 addr);
-static void op_inc(struct cpu6502 *cpu, u16 addr);
-static void op_dec(struct cpu6502 *cpu, u16 addr);
-static void op_inx(struct cpu6502 *cpu, u16 addr);
-static void op_dex(struct cpu6502 *cpu, u16 addr);
-static void op_iny(struct cpu6502 *cpu, u16 addr);
-static void op_dey(struct cpu6502 *cpu, u16 addr);
+static u0 op_adc(struct cpu6502 *cpu, u16 addr);
+static u0 op_sbc(struct cpu6502 *cpu, u16 addr);
+static u0 op_inc(struct cpu6502 *cpu, u16 addr);
+static u0 op_dec(struct cpu6502 *cpu, u16 addr);
+static u0 op_inx(struct cpu6502 *cpu, u16 addr);
+static u0 op_dex(struct cpu6502 *cpu, u16 addr);
+static u0 op_iny(struct cpu6502 *cpu, u16 addr);
+static u0 op_dey(struct cpu6502 *cpu, u16 addr);
 // Shift:
-static void op_asl(struct cpu6502 *cpu, u16 addr);
-static void op_lsr(struct cpu6502 *cpu, u16 addr);
-static void op_rol(struct cpu6502 *cpu, u16 addr);
-static void op_ror(struct cpu6502 *cpu, u16 addr);
-static void op_asl_accum(struct cpu6502 *cpu, u16 addr);
-static void op_lsr_accum(struct cpu6502 *cpu, u16 addr);
-static void op_rol_accum(struct cpu6502 *cpu, u16 addr);
-static void op_ror_accum(struct cpu6502 *cpu, u16 addr);
+static u0 op_asl(struct cpu6502 *cpu, u16 addr);
+static u0 op_lsr(struct cpu6502 *cpu, u16 addr);
+static u0 op_rol(struct cpu6502 *cpu, u16 addr);
+static u0 op_ror(struct cpu6502 *cpu, u16 addr);
+static u0 op_asl_accum(struct cpu6502 *cpu, u16 addr);
+static u0 op_lsr_accum(struct cpu6502 *cpu, u16 addr);
+static u0 op_rol_accum(struct cpu6502 *cpu, u16 addr);
+static u0 op_ror_accum(struct cpu6502 *cpu, u16 addr);
 // Bitwise:
-static void op_and(struct cpu6502 *cpu, u16 addr);
-static void op_ora(struct cpu6502 *cpu, u16 addr);
-static void op_eor(struct cpu6502 *cpu, u16 addr);
-static void op_bit(struct cpu6502 *cpu, u16 addr);
+static u0 op_and(struct cpu6502 *cpu, u16 addr);
+static u0 op_ora(struct cpu6502 *cpu, u16 addr);
+static u0 op_eor(struct cpu6502 *cpu, u16 addr);
+static u0 op_bit(struct cpu6502 *cpu, u16 addr);
 // Compare:
-static void op_cmp(struct cpu6502 *cpu, u16 addr);
-static void op_cpx(struct cpu6502 *cpu, u16 addr);
-static void op_cpy(struct cpu6502 *cpu, u16 addr);
+static u0 op_cmp(struct cpu6502 *cpu, u16 addr);
+static u0 op_cpx(struct cpu6502 *cpu, u16 addr);
+static u0 op_cpy(struct cpu6502 *cpu, u16 addr);
 // Branch:
-static void op_bcc(struct cpu6502 *cpu, u16 addr);
-static void op_bcs(struct cpu6502 *cpu, u16 addr);
-static void op_beq(struct cpu6502 *cpu, u16 addr);
-static void op_bne(struct cpu6502 *cpu, u16 addr);
-static void op_bpl(struct cpu6502 *cpu, u16 addr);
-static void op_bmi(struct cpu6502 *cpu, u16 addr);
-static void op_bvc(struct cpu6502 *cpu, u16 addr);
-static void op_bvs(struct cpu6502 *cpu, u16 addr);
+static u0 op_bcc(struct cpu6502 *cpu, u16 addr);
+static u0 op_bcs(struct cpu6502 *cpu, u16 addr);
+static u0 op_beq(struct cpu6502 *cpu, u16 addr);
+static u0 op_bne(struct cpu6502 *cpu, u16 addr);
+static u0 op_bpl(struct cpu6502 *cpu, u16 addr);
+static u0 op_bmi(struct cpu6502 *cpu, u16 addr);
+static u0 op_bvc(struct cpu6502 *cpu, u16 addr);
+static u0 op_bvs(struct cpu6502 *cpu, u16 addr);
 // Jump:
-static void op_jmp(struct cpu6502 *cpu, u16 addr);
-static void op_jsr(struct cpu6502 *cpu, u16 addr);
-static void op_rts(struct cpu6502 *cpu, u16 addr);
-static void op_brk(struct cpu6502 *cpu, u16 addr);
-static void op_rti(struct cpu6502 *cpu, u16 addr);
+static u0 op_jmp(struct cpu6502 *cpu, u16 addr);
+static u0 op_jsr(struct cpu6502 *cpu, u16 addr);
+static u0 op_rts(struct cpu6502 *cpu, u16 addr);
+static u0 op_brk(struct cpu6502 *cpu, u16 addr);
+static u0 op_rti(struct cpu6502 *cpu, u16 addr);
 // Stack
-static void op_pha(struct cpu6502 *cpu, u16 addr);
-static void op_pla(struct cpu6502 *cpu, u16 addr);
-static void op_php(struct cpu6502 *cpu, u16 addr);
-static void op_plp(struct cpu6502 *cpu, u16 addr);
-static void op_tsx(struct cpu6502 *cpu, u16 addr);
-static void op_txs(struct cpu6502 *cpu, u16 addr);
+static u0 op_pha(struct cpu6502 *cpu, u16 addr);
+static u0 op_pla(struct cpu6502 *cpu, u16 addr);
+static u0 op_php(struct cpu6502 *cpu, u16 addr);
+static u0 op_plp(struct cpu6502 *cpu, u16 addr);
+static u0 op_tsx(struct cpu6502 *cpu, u16 addr);
+static u0 op_txs(struct cpu6502 *cpu, u16 addr);
 // Flags
-static void op_clc(struct cpu6502 *cpu, u16 addr);
-static void op_sec(struct cpu6502 *cpu, u16 addr);
-static void op_cli(struct cpu6502 *cpu, u16 addr);
-static void op_sei(struct cpu6502 *cpu, u16 addr);
-static void op_cld(struct cpu6502 *cpu, u16 addr);
-static void op_sed(struct cpu6502 *cpu, u16 addr);
-static void op_clv(struct cpu6502 *cpu, u16 addr);
+static u0 op_clc(struct cpu6502 *cpu, u16 addr);
+static u0 op_sec(struct cpu6502 *cpu, u16 addr);
+static u0 op_cli(struct cpu6502 *cpu, u16 addr);
+static u0 op_sei(struct cpu6502 *cpu, u16 addr);
+static u0 op_cld(struct cpu6502 *cpu, u16 addr);
+static u0 op_sed(struct cpu6502 *cpu, u16 addr);
+static u0 op_clv(struct cpu6502 *cpu, u16 addr);
 // Other
-static void op_nop(struct cpu6502 *cpu, u16 addr);
+static u0 op_nop(struct cpu6502 *cpu, u16 addr);
 
 
 // Flags Management
-static void set_flag(struct cpu6502 *cpu, u8 flag_mask, int condition);
-static void set_nz(struct cpu6502 *cpu, u8 data);
+static u0 set_flag(struct cpu6502 *cpu, u8 flag_mask, int condition);
+static u0 set_nz(struct cpu6502 *cpu, u8 data);
 
 // Stack Management
-static void stack_push(struct cpu6502 *cpu, u8 data);
-static u8   stack_pull(struct cpu6502 *cpu);
-static u8   stack_read(struct cpu6502 *cpu, u8 stack);
+static u0 stack_push(struct cpu6502 *cpu, u8 data);
+static u8 stack_pull(struct cpu6502 *cpu);
+static u8 stack_read(struct cpu6502 *cpu, u8 stack);
 
 // Others
-static u16  little_endian_solver(u16 low, u16 high, u8 add, u16 *carry);
-static u8   oops(u8 force_oops, u8 condition);
-static void nmi_request_update(struct cpu6502 *cpu);
+static u16 little_endian_solver(u16 low, u16 high, u8 add, u16 *carry);
+static u8 oops(u8 force_oops, u8 condition);
+static u0 nmi_request_update(struct cpu6502 *cpu);
 
 // Handles (Helpers)
-static void handle_interrupt_irq_nmi(struct cpu6502 *cpu, u16 interrupt_lw_addr, u8 brk_triggered);
-static void handle_op_adc_decimal_mode(struct cpu6502 *cpu, u8 data);
-static void handle_op_adc_binary_mode(struct cpu6502 *cpu, u8 data);
-static void handle_op_sbc_decimal_mode(struct cpu6502 *cpu, u8 data);
-static void handle_op_sbc_binary_mode(struct cpu6502 *cpu, u8 data);
-static void handle_branch(struct cpu6502 *cpu, u16 addr, u8 condition);
+static u0 handle_interrupt_irq_nmi(struct cpu6502 *cpu, u16 interrupt_lw_addr, u8 brk_triggered);
+static u0 handle_op_adc_decimal_mode(struct cpu6502 *cpu, u8 data);
+static u0 handle_op_adc_binary_mode(struct cpu6502 *cpu, u8 data);
+static u0 handle_op_sbc_decimal_mode(struct cpu6502 *cpu, u8 data);
+static u0 handle_op_sbc_binary_mode(struct cpu6502 *cpu, u8 data);
+static u0 handle_branch(struct cpu6502 *cpu, u16 addr, u8 condition);
 
 static const struct opcode_entry op_table[CPU6502_OPCODES_AMOUNT] ={
 	[0xA9]	=	{ "LDA", "Immediate",		op_lda, 	mode_immediate, 	0 }, // PASSED
@@ -330,7 +338,7 @@ static u8 oops(u8 force_oops, u8 condition)
 	return (u8)(force_oops || condition);
 }
 
-static void nmi_request_update(struct cpu6502 *cpu)
+static u0 nmi_request_update(struct cpu6502 *cpu)
 {
 	if ( (cpu->nmi_previous == CPU6502_NMI_HIGH) && (cpu->nmi_pin == CPU6502_NMI_LOW) )
 		cpu->nmi_request = true;
@@ -348,15 +356,15 @@ static u8 cpu6502_read(struct cpu6502 *cpu, u16 address)
 {
 	cpu->cycles++;
 	cpu->read_write = CPU6502_FLAG_READ;
-	u8 data = cpu->bus.read_bus((void *) cpu->bus.emulator, address);
+	u8 data = cpu->bus.read_bus((u0 *) cpu->bus.machine, address);
 	//nmi_request_update(cpu);
 	return data;
 }
-static void cpu6502_write(struct cpu6502 *cpu, u16 address, u8 data)
+static u0 cpu6502_write(struct cpu6502 *cpu, u16 address, u8 data)
 {
 	cpu->cycles++;
 	cpu->read_write = CPU6502_FLAG_WRITE;
-	cpu->bus.write_bus((void *) cpu->bus.emulator, address, data);
+	cpu->bus.write_bus((u0 *) cpu->bus.machine, address, data);
 	nmi_request_update(cpu);
 }
 
@@ -367,7 +375,7 @@ static void cpu6502_write(struct cpu6502 *cpu, u16 address, u8 data)
 
 // >> FLAGS <<
 
-static void set_flag(struct cpu6502 *cpu, u8 flag_mask, int condition)
+static u0 set_flag(struct cpu6502 *cpu, u8 flag_mask, int condition)
 {
 	if (condition)
 		cpu->reg_p |= flag_mask;
@@ -375,7 +383,7 @@ static void set_flag(struct cpu6502 *cpu, u8 flag_mask, int condition)
 		cpu->reg_p &= (~flag_mask);
 }
 
-static void set_nz(struct cpu6502 *cpu, u8 data)
+static u0 set_nz(struct cpu6502 *cpu, u8 data)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_ZER, (data == 0));
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, ((data & CPU6502_STATUS_FLAG_NEG) > 0));
@@ -388,7 +396,7 @@ static void set_nz(struct cpu6502 *cpu, u8 data)
 
 // >> STACKS <<
 
-static void stack_push(struct cpu6502 *cpu, u8 data)
+static u0 stack_push(struct cpu6502 *cpu, u8 data)
 {
 	cpu6502_write(cpu, CPU6502_STACK_LOWER_ADDR + cpu->reg_sp, data);
 	cpu->reg_sp = (cpu->reg_sp - 1) & 0xFF;
@@ -429,7 +437,7 @@ static u16 mode_zero_page(struct cpu6502 *cpu, u8 force_oops)
 static u16 mode_zero_page_x(struct cpu6502 *cpu, u8 force_oops)
 {
 	u16 addr = cpu6502_read(cpu, cpu->reg_pc++);
-	(void) cpu6502_read(cpu, addr);				// Dummy Read
+	(u0) cpu6502_read(cpu, addr);				// Dummy Read
 	addr = (addr + cpu->reg_x) & 0xFF;
 	UNUSED(force_oops);
 	return addr;
@@ -438,7 +446,7 @@ static u16 mode_zero_page_x(struct cpu6502 *cpu, u8 force_oops)
 static u16 mode_zero_page_y(struct cpu6502 *cpu, u8 force_oops)
 {
 	u16 addr = cpu6502_read(cpu, cpu->reg_pc++);
-	(void) cpu6502_read(cpu, addr); 			// Dummy Read
+	(u0) cpu6502_read(cpu, addr); 			// Dummy Read
 	addr = (addr + cpu->reg_y) & 0xFF;
 	UNUSED(force_oops);
 	return addr;
@@ -461,7 +469,7 @@ static u16 mode_absolute_x(struct cpu6502 *cpu, u8 force_oops)
 	u16 carry 	= 0;
 	u16 addr 	= little_endian_solver(low, high, cpu->reg_x, &carry);
 	if ( oops(force_oops, (carry & 0x100) > 0) ) {
-		(void) cpu6502_read(cpu, addr); 		// Dummy Read
+		(u0) cpu6502_read(cpu, addr); 		// Dummy Read
 		addr 	= (addr + carry) & 0xFFFF;
 	}
 	return addr;
@@ -474,7 +482,7 @@ static u16 mode_absolute_y(struct cpu6502 *cpu, u8 force_oops)
 	u16 carry	= 0;
 	u16 addr	= little_endian_solver(low, high, cpu->reg_y, &carry);
 	if ( oops(force_oops, (carry & 0x100) > 0) ) {
-		(void) cpu6502_read(cpu, addr);			// Dummy Read
+		(u0) cpu6502_read(cpu, addr);			// Dummy Read
 		addr	= (addr + carry) & 0xFFFF;
 	}
 	return addr;
@@ -501,7 +509,7 @@ static u16 mode_indirect(struct cpu6502 *cpu, u8 force_oops)
 static u16 mode_indirect_x(struct cpu6502 *cpu, u8 force_oops)
 {
 	u16 l_addr	= cpu6502_read(cpu, cpu->reg_pc++);
-	(void) cpu6502_read(cpu, l_addr);			// Dummy Read
+	(u0) cpu6502_read(cpu, l_addr);			// Dummy Read
 	l_addr 		= (l_addr + cpu->reg_x) & 0xFF;
 	u16 low	= cpu6502_read(cpu, l_addr);
 	u16 high	= cpu6502_read(cpu, (l_addr + 1) & 0xFF);
@@ -519,7 +527,7 @@ static u16 mode_indirect_y(struct cpu6502 *cpu, u8 force_oops)
 	u16 carry	= 0;
 	u16 addr 	= little_endian_solver(low, high, cpu->reg_y, &carry);
 	if ( oops(force_oops, (carry & 0x100) > 0) ) {
-		(void) cpu6502_read(cpu, addr);			// Dummy Read
+		(u0) cpu6502_read(cpu, addr);			// Dummy Read
 		addr	= (addr + carry) & 0xFFFF;
 	}
 	return addr;
@@ -527,7 +535,7 @@ static u16 mode_indirect_y(struct cpu6502 *cpu, u8 force_oops)
 
 static u16 mode_implied(struct cpu6502 *cpu, u8 force_oops)
 {
-	(void) cpu6502_read(cpu, cpu->reg_pc);
+	(u0) cpu6502_read(cpu, cpu->reg_pc);
 	UNUSED(force_oops);
 	return cpu->reg_pc;
 }
@@ -546,7 +554,7 @@ static u16 mode_relative(struct cpu6502 *cpu, u8 force_oops)
 
 // >> HANDLE FUNCTIONS <<
 
-static void handle_op_adc_decimal_mode(struct cpu6502 *cpu, u8 data)
+static u0 handle_op_adc_decimal_mode(struct cpu6502 *cpu, u8 data)
 {
 	// For more info: https://6502.org/tutorials/decimal_mode.html#A
 	u16 r		= (cpu->reg_a & 0x0F) + (data & 0X0F) + (cpu->reg_p & CPU6502_STATUS_FLAG_CAR);
@@ -570,7 +578,7 @@ static void handle_op_adc_decimal_mode(struct cpu6502 *cpu, u8 data)
 	cpu->reg_a = r & 0xFF;
 }
 
-static void handle_op_sbc_decimal_mode(struct cpu6502 *cpu, u8 data)
+static u0 handle_op_sbc_decimal_mode(struct cpu6502 *cpu, u8 data)
 {
 	// For more info: https://6502.org/tutorials/decimal_mode.html#A
 	u16 r		= (cpu->reg_a & 0x0F) - (data & 0X0F) + (cpu->reg_p & CPU6502_STATUS_FLAG_CAR) - 1;
@@ -592,7 +600,7 @@ static void handle_op_sbc_decimal_mode(struct cpu6502 *cpu, u8 data)
 	cpu->reg_a = r & 0xFF;
 }
 
-static void handle_op_adc_binary_mode(struct cpu6502 *cpu, u8 data)
+static u0 handle_op_adc_binary_mode(struct cpu6502 *cpu, u8 data)
 {
 	u16 r		= ((u16)cpu->reg_a) + ((u16)data) + ((u16)(cpu->reg_p & CPU6502_STATUS_FLAG_CAR));
 	u16 old_a 	= cpu->reg_a;
@@ -604,7 +612,7 @@ static void handle_op_adc_binary_mode(struct cpu6502 *cpu, u8 data)
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, (cpu->reg_a & CPU6502_STATUS_FLAG_NEG) > 0);
 }
 
-static void handle_op_sbc_binary_mode(struct cpu6502 *cpu, u8 data)
+static u0 handle_op_sbc_binary_mode(struct cpu6502 *cpu, u8 data)
 {
 	u16 r		= ((u16)cpu->reg_a) + ~((u16)data) + ((u16)(cpu->reg_p & CPU6502_STATUS_FLAG_CAR));
 	u16 old_a 	= cpu->reg_a;
@@ -616,14 +624,14 @@ static void handle_op_sbc_binary_mode(struct cpu6502 *cpu, u8 data)
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, (cpu->reg_a & CPU6502_STATUS_FLAG_NEG) > 0);
 }
 
-static void handle_interrupt_irq_nmi(struct cpu6502 *cpu, u16 interrupt_lw_addr, u8 brk_triggered)
+static u0 handle_interrupt_irq_nmi(struct cpu6502 *cpu, u16 interrupt_lw_addr, u8 brk_triggered)
 {
 	if (brk_triggered && (interrupt_lw_addr == CPU6502_INTERRUPT_IRQ_LW_ADDR)) {
-		(void) cpu6502_read(cpu, ((u16)(cpu->reg_pc - 1) & 0xFFFF));	//Force another read
+		(u0) cpu6502_read(cpu, ((u16)(cpu->reg_pc - 1) & 0xFFFF));	//Force another read
 		set_flag(cpu, CPU6502_STATUS_FLAG_BRK, 1);			// Just for the stack
 	} else {
-		(void) cpu6502_read(cpu, cpu->reg_pc);				// Force an OPCODE read
-		(void) cpu6502_read(cpu, cpu->reg_pc + 1);			// Force another read
+		(u0) cpu6502_read(cpu, cpu->reg_pc);				// Force an OPCODE read
+		(u0) cpu6502_read(cpu, cpu->reg_pc + 1);			// Force another read
 		set_flag(cpu, CPU6502_STATUS_FLAG_BRK, 0);
 	}
 
@@ -640,14 +648,14 @@ static void handle_interrupt_irq_nmi(struct cpu6502 *cpu, u16 interrupt_lw_addr,
 	cpu->reg_pc	= little_endian_solver(low_addr, high_addr, 0, &carry);
 }
 
-static void handle_branch(struct cpu6502 *cpu, u16 addr, u8 condition)
+static u0 handle_branch(struct cpu6502 *cpu, u16 addr, u8 condition)
 {
 	i8 relat	= cpu6502_read(cpu, addr);
 	u16 low 	= cpu->reg_pc & 0x00FF;
 	u16 high 	= cpu->reg_pc & 0xFF00;
 	u16 low_buf= low;
 	if (condition) {
-		(void) cpu6502_read(cpu, cpu->reg_pc);
+		(u0) cpu6502_read(cpu, cpu->reg_pc);
 		low = (low + (i8)relat) & 0x00FF;
 		cpu->reg_pc = high | low;
 		if ((low_buf + (i8)relat) > 0x00FF) {
@@ -669,99 +677,99 @@ static void handle_branch(struct cpu6502 *cpu, u16 addr, u8 condition)
 
 // >> OPCODES <<
 
-static void op_lda(struct cpu6502 *cpu, u16 addr)
+static u0 op_lda(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_a = cpu6502_read(cpu, addr);
 	set_nz(cpu, cpu->reg_a);
 }
 
-static void op_ldx(struct cpu6502 *cpu, u16 addr)
+static u0 op_ldx(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_x = cpu6502_read(cpu, addr);
 	set_nz(cpu, cpu->reg_x);
 }
 
-static void op_ldy(struct cpu6502 *cpu, u16 addr)
+static u0 op_ldy(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_y = cpu6502_read(cpu, addr);
 	set_nz(cpu, cpu->reg_y);
 }
 
-static void op_sta(struct cpu6502 *cpu, u16 addr)
+static u0 op_sta(struct cpu6502 *cpu, u16 addr)
 {
 	cpu6502_write(cpu, addr, cpu->reg_a);
 }
 
-static void op_stx(struct cpu6502 *cpu, u16 addr)
+static u0 op_stx(struct cpu6502 *cpu, u16 addr)
 {
 	cpu6502_write(cpu, addr, cpu->reg_x);
 }
 
-static void op_sty(struct cpu6502 *cpu, u16 addr)
+static u0 op_sty(struct cpu6502 *cpu, u16 addr)
 {
 	cpu6502_write(cpu, addr, cpu->reg_y);
 }
 
-static void op_tax(struct cpu6502 *cpu, u16 addr)
+static u0 op_tax(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_x = cpu->reg_a;
 	set_nz(cpu, cpu->reg_x);
 	UNUSED(addr);
 }
 
-static void op_tay(struct cpu6502 *cpu, u16 addr)
+static u0 op_tay(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_y = cpu->reg_a;
 	set_nz(cpu, cpu->reg_y);
 	UNUSED(addr);
 }
 
-static void op_tsx(struct cpu6502 *cpu, u16 addr)
+static u0 op_tsx(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_x = cpu->reg_sp;
 	set_nz(cpu, cpu->reg_x);
 	UNUSED(addr);
 }
 
-static void op_txa(struct cpu6502 *cpu, u16 addr)
+static u0 op_txa(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_a = cpu->reg_x;
 	set_nz(cpu, cpu->reg_a);
 	UNUSED(addr);
 }
 
-static void op_txs(struct cpu6502 *cpu, u16 addr)
+static u0 op_txs(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_sp = cpu->reg_x;
 	UNUSED(addr);
 }
 
-static void op_tya(struct cpu6502 *cpu, u16 addr)
+static u0 op_tya(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_a = cpu->reg_y;
 	set_nz(cpu, cpu->reg_a);
 	UNUSED(addr);
 }
 
-static void op_adc(struct cpu6502 *cpu, u16 addr)
+static u0 op_adc(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
-	if (cpu->reg_p & CPU6502_STATUS_FLAG_DEC)
+	if ((cpu->derivative != CPU6502_DERIVATIVE_RICOH2A03_7) && (cpu->reg_p & CPU6502_STATUS_FLAG_DEC))
 		handle_op_adc_decimal_mode(cpu, data);
 	else
 		handle_op_adc_binary_mode(cpu, data);
 }
 
-static void op_sbc(struct cpu6502 *cpu, u16 addr)
+static u0 op_sbc(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
-	if (cpu->reg_p & CPU6502_STATUS_FLAG_DEC)
+	if ((cpu->derivative != CPU6502_DERIVATIVE_RICOH2A03_7) && (cpu->reg_p & CPU6502_STATUS_FLAG_DEC))
 		handle_op_sbc_decimal_mode(cpu, data);
 	else
 		handle_op_sbc_binary_mode(cpu, data);
 }
 
-static void op_inc(struct cpu6502 *cpu, u16 addr)
+static u0 op_inc(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu6502_write(cpu, addr, data);
@@ -770,7 +778,7 @@ static void op_inc(struct cpu6502 *cpu, u16 addr)
 	set_nz(cpu, data);
 }
 
-static void op_dec(struct cpu6502 *cpu, u16 addr)
+static u0 op_dec(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu6502_write(cpu, addr, data);
@@ -779,35 +787,35 @@ static void op_dec(struct cpu6502 *cpu, u16 addr)
 	set_nz(cpu, data);
 }
 
-static void op_inx(struct cpu6502 *cpu, u16 addr)
+static u0 op_inx(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_x++;
 	set_nz(cpu, cpu->reg_x);
 	UNUSED(addr);
 }
 
-static void op_dex(struct cpu6502 *cpu, u16 addr)
+static u0 op_dex(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_x--;
 	set_nz(cpu, cpu->reg_x);
 	UNUSED(addr);
 }
 
-static void op_iny(struct cpu6502 *cpu, u16 addr)
+static u0 op_iny(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_y++;
 	set_nz(cpu, cpu->reg_y);
 	UNUSED(addr);
 }
 
-static void op_dey(struct cpu6502 *cpu, u16 addr)
+static u0 op_dey(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_y--;
 	set_nz(cpu, cpu->reg_y);
 	UNUSED(addr);
 }
 
-static void op_asl_accum(struct cpu6502 *cpu, u16 addr)
+static u0 op_asl_accum(struct cpu6502 *cpu, u16 addr)
 {
 	u8 carry = ((cpu->reg_a & 0b10000000) >> 7); // Get the last bit
 	cpu->reg_a = cpu->reg_a << 1;
@@ -816,7 +824,7 @@ static void op_asl_accum(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_asl(struct cpu6502 *cpu, u16 addr)
+static u0 op_asl(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	u8 carry = ((data & 0b10000000) >> 7); // Get the last bit
@@ -827,7 +835,7 @@ static void op_asl(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, carry);
 }
 
-static void op_lsr_accum(struct cpu6502 *cpu, u16 addr)
+static u0 op_lsr_accum(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, cpu->reg_a & CPU6502_STATUS_FLAG_CAR);
 	cpu->reg_a = cpu->reg_a >> 1;
@@ -835,7 +843,7 @@ static void op_lsr_accum(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_lsr(struct cpu6502 *cpu, u16 addr)
+static u0 op_lsr(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu6502_write(cpu, addr, data);
@@ -845,7 +853,7 @@ static void op_lsr(struct cpu6502 *cpu, u16 addr)
 	set_nz(cpu, data);
 }
 
-static void op_rol_accum(struct cpu6502 *cpu, u16 addr)
+static u0 op_rol_accum(struct cpu6502 *cpu, u16 addr)
 {
 	u8 carry = ((cpu->reg_a & 0b10000000) >> 7); // Get the last bit
 	cpu->reg_a = ((cpu->reg_a << 1) | (cpu->reg_p & CPU6502_STATUS_FLAG_CAR));
@@ -854,7 +862,7 @@ static void op_rol_accum(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_rol(struct cpu6502 *cpu, u16 addr)
+static u0 op_rol(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
  	u8 carry = ((data & 0b10000000) >> 7); // Get the last bit
@@ -865,7 +873,7 @@ static void op_rol(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, carry);
 }
 
-static void op_ror_accum(struct cpu6502 *cpu, u16 addr)
+static u0 op_ror_accum(struct cpu6502 *cpu, u16 addr)
 {
 	u8 carry = ((cpu->reg_a & CPU6502_STATUS_FLAG_CAR));
 	cpu->reg_a = ((cpu->reg_a >> 1) | ((cpu->reg_p & CPU6502_STATUS_FLAG_CAR) << 7));
@@ -874,7 +882,7 @@ static void op_ror_accum(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_ror(struct cpu6502 *cpu, u16 addr)
+static u0 op_ror(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	u8 carry = (data & CPU6502_STATUS_FLAG_CAR);
@@ -885,28 +893,28 @@ static void op_ror(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, carry);
 }
 
-static void op_and(struct cpu6502 *cpu, u16 addr)
+static u0 op_and(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu->reg_a = cpu->reg_a & data;
 	set_nz(cpu, cpu->reg_a);
 }
 
-static void op_ora(struct cpu6502 *cpu, u16 addr)
+static u0 op_ora(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu->reg_a = cpu->reg_a | data;
 	set_nz(cpu, cpu->reg_a);
 }
 
-static void op_eor(struct cpu6502 *cpu, u16 addr)
+static u0 op_eor(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	cpu->reg_a = cpu->reg_a ^ data;
 	set_nz(cpu, cpu->reg_a);
 }
 
-static void op_bit(struct cpu6502 *cpu, u16 addr)
+static u0 op_bit(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	set_flag(cpu, CPU6502_STATUS_FLAG_ZER, (cpu->reg_a & data) == 0);
@@ -914,7 +922,7 @@ static void op_bit(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_OVF, data & CPU6502_STATUS_FLAG_OVF);
 }
 
-static void op_cmp(struct cpu6502 *cpu, u16 addr)
+static u0 op_cmp(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, cpu->reg_a >= data);
@@ -922,7 +930,7 @@ static void op_cmp(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, (cpu->reg_a - data) & CPU6502_STATUS_FLAG_NEG);
 }
 
-static void op_cpx(struct cpu6502 *cpu, u16 addr)
+static u0 op_cpx(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, cpu->reg_x >= data);
@@ -930,7 +938,7 @@ static void op_cpx(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, (cpu->reg_x - data) & CPU6502_STATUS_FLAG_NEG);
 }
 
-static void op_cpy(struct cpu6502 *cpu, u16 addr)
+static u0 op_cpy(struct cpu6502 *cpu, u16 addr)
 {
 	u8 data = cpu6502_read(cpu, addr);
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, cpu->reg_y >= data);
@@ -938,51 +946,51 @@ static void op_cpy(struct cpu6502 *cpu, u16 addr)
 	set_flag(cpu, CPU6502_STATUS_FLAG_NEG, (cpu->reg_y - data) & CPU6502_STATUS_FLAG_NEG);
 }
 
-static void op_bcc(struct cpu6502 *cpu, u16 addr)
+static u0 op_bcc(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_CAR) == 0);
 }
 
-static void op_bcs(struct cpu6502 *cpu, u16 addr)
+static u0 op_bcs(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, cpu->reg_p & CPU6502_STATUS_FLAG_CAR);
 }
 
-static void op_beq(struct cpu6502 *cpu, u16 addr)
+static u0 op_beq(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_ZER) > 0);
 }
 
-static void op_bne(struct cpu6502 *cpu, u16 addr)
+static u0 op_bne(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_ZER) == 0);
 }
-static void op_bpl(struct cpu6502 *cpu, u16 addr)
+static u0 op_bpl(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_NEG) == 0);
 }
 
-static void op_bmi(struct cpu6502 *cpu, u16 addr)
+static u0 op_bmi(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_NEG) > 0);
 }
 
-static void op_bvc(struct cpu6502 *cpu, u16 addr)
+static u0 op_bvc(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_OVF) == 0);
 }
 
-static void op_bvs(struct cpu6502 *cpu, u16 addr)
+static u0 op_bvs(struct cpu6502 *cpu, u16 addr)
 {
 	handle_branch(cpu, addr, (cpu->reg_p & CPU6502_STATUS_FLAG_OVF) > 0);
 }
 
-static void op_jmp(struct cpu6502 *cpu, u16 addr)
+static u0 op_jmp(struct cpu6502 *cpu, u16 addr)
 {
 	cpu->reg_pc = addr;
 }
 
-static void op_jsr(struct cpu6502 *cpu, u16 addr)
+static u0 op_jsr(struct cpu6502 *cpu, u16 addr)
 {
 	// Function containing the Addressing Mode Absolute
 	// 	and op_jsr operations all together because
@@ -990,7 +998,7 @@ static void op_jsr(struct cpu6502 *cpu, u16 addr)
 	u8 high_pc	= (u8)((cpu->reg_pc & 0xFF00) >> 8);
 	u8 low_pc 	= (u8)(cpu->reg_pc & 0x00FF);
 	u16 low_addr 	= cpu6502_read(cpu, addr);
-	(void) stack_read(cpu, cpu->reg_sp);
+	(u0) stack_read(cpu, cpu->reg_sp);
 	stack_push(cpu, high_pc);
 	stack_push(cpu, low_pc);
 	u16 high_addr	= cpu6502_read(cpu, (addr + 1) & 0xFFFF);
@@ -998,27 +1006,27 @@ static void op_jsr(struct cpu6502 *cpu, u16 addr)
 	cpu->reg_pc	= little_endian_solver(low_addr, high_addr, 0, &carry);
 }
 
-static void op_rts(struct cpu6502 *cpu, u16 addr)
+static u0 op_rts(struct cpu6502 *cpu, u16 addr)
 {
-	(void) stack_read(cpu, cpu->reg_sp);	// Dummy Read
+	(u0) stack_read(cpu, cpu->reg_sp);	// Dummy Read
 	u8 low	  = stack_pull(cpu);
 	u8 high	  = stack_pull(cpu);
 	u16 carry = 0;
 	cpu->reg_pc = little_endian_solver(low, high, 0, &carry);
-	(void) cpu6502_read(cpu, cpu->reg_pc);
+	(u0) cpu6502_read(cpu, cpu->reg_pc);
 	cpu->reg_pc++;
 	UNUSED(addr);
 }
 
-static void op_brk(struct cpu6502 *cpu, u16 addr)
+static u0 op_brk(struct cpu6502 *cpu, u16 addr)
 {
 	handle_interrupt_irq_nmi(cpu, CPU6502_INTERRUPT_IRQ_LW_ADDR, 1);
 	UNUSED(addr);
 }
 
-static void op_rti(struct cpu6502 *cpu, u16 addr)
+static u0 op_rti(struct cpu6502 *cpu, u16 addr)
 {
-	(void) stack_read(cpu, cpu->reg_sp);
+	(u0) stack_read(cpu, cpu->reg_sp);
 	cpu->reg_p	= stack_pull(cpu);
 	set_flag(cpu, CPU6502_STATUS_FLAG_BRK, 0);
 	set_flag(cpu, CPU6502_STATUS_FLAG_NOEFFECT, 1);
@@ -1029,21 +1037,21 @@ static void op_rti(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_pha(struct cpu6502 *cpu, u16 addr)
+static u0 op_pha(struct cpu6502 *cpu, u16 addr)
 {
 	stack_push(cpu, cpu->reg_a);
 	UNUSED(addr);
 }
 
-static void op_pla(struct cpu6502 *cpu, u16 addr)
+static u0 op_pla(struct cpu6502 *cpu, u16 addr)
 {
-	(void) stack_read(cpu, cpu->reg_sp);
+	(u0) stack_read(cpu, cpu->reg_sp);
 	cpu->reg_a = stack_pull(cpu);
 	set_nz(cpu, cpu->reg_a);
 	UNUSED(addr);
 }
 
-static void op_php(struct cpu6502 *cpu, u16 addr)
+static u0 op_php(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_BRK, 1); // Just for stacking
 	stack_push(cpu, cpu->reg_p);
@@ -1051,58 +1059,58 @@ static void op_php(struct cpu6502 *cpu, u16 addr)
 	UNUSED(addr);
 }
 
-static void op_plp(struct cpu6502 *cpu, u16 addr)
+static u0 op_plp(struct cpu6502 *cpu, u16 addr)
 {
-	(void) stack_read(cpu, cpu->reg_sp);
+	(u0) stack_read(cpu, cpu->reg_sp);
 	cpu->reg_p = stack_pull(cpu);
 	set_flag(cpu, CPU6502_STATUS_FLAG_NOEFFECT, 1);	// Always SET
 	set_flag(cpu, CPU6502_STATUS_FLAG_BRK, 0);
 	UNUSED(addr);
 }
 
-static void op_clc(struct cpu6502 *cpu, u16 addr)
+static u0 op_clc(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, 0);
 	UNUSED(addr);
 }
 
-static void op_sec(struct cpu6502 *cpu, u16 addr)
+static u0 op_sec(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_CAR, 1);
 	UNUSED(addr);
 }
 
-static void op_cli(struct cpu6502 *cpu, u16 addr)
+static u0 op_cli(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_INT, 0);
 	UNUSED(addr);
 }
 
-static void op_sei(struct cpu6502 *cpu, u16 addr)
+static u0 op_sei(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_INT, 1);
 	UNUSED(addr);
 }
 
-static void op_cld(struct cpu6502 *cpu, u16 addr)
+static u0 op_cld(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_DEC, 0);
 	UNUSED(addr);
 }
 
-static void op_sed(struct cpu6502 *cpu, u16 addr)
+static u0 op_sed(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_DEC, 1);
 	UNUSED(addr);
 }
 
-static void op_clv(struct cpu6502 *cpu, u16 addr)
+static u0 op_clv(struct cpu6502 *cpu, u16 addr)
 {
 	set_flag(cpu, CPU6502_STATUS_FLAG_OVF, 0);
 	UNUSED(addr);
 }
 
-static void op_nop(struct cpu6502 *cpu, u16 addr)
+static u0 op_nop(struct cpu6502 *cpu, u16 addr)
 {
 	// Literally NO OPERATION...
 	UNUSED(cpu);
@@ -1115,15 +1123,15 @@ static void op_nop(struct cpu6502 *cpu, u16 addr)
 
 // >> PUBLIC FUNCTIONS <<
 
-enum cpu6502_errno cpu6502_bus_prepare(struct cpu6502 *cpu, u8 (*read)(void *emulator, u16 addr), void (*write)(void *emulator, u16 addr, u8 data), void *emulator)
+enum cpu6502_errno cpu6502_bus_prepare(struct cpu6502 *cpu, u8 (*read)(u0 *machine, u16 addr), u0 (*write)(u0 *machine, u16 addr, u8 data), u0 *machine)
 {
 	if (read == NULL || write == NULL)
 		return CPU6502_ERRNO_BUS_FUNCTION_NULL;
-	cpu->bus = (struct buses){ read, write, emulator, 0x00 };
+	cpu->bus = (struct buses){ read, write, machine, 0x00 };
 	return CPU6502_ERRNO_OK;
 }
 
-void cpu6502_init(struct cpu6502 *cpu, u8 power_up)
+u0 cpu6502_init(struct cpu6502 *cpu, u8 power_up)
 {
 	if (power_up) {
 		cpu->reg_a	= 0x00;
@@ -1142,18 +1150,18 @@ void cpu6502_init(struct cpu6502 *cpu, u8 power_up)
 
 	set_flag(cpu, CPU6502_STATUS_FLAG_NOEFFECT, 1);
 	set_flag(cpu, CPU6502_STATUS_FLAG_INT, 1);
-	(void) cpu6502_read(cpu, cpu->reg_pc & 0xFFFF); // Cycle 1
-	(void) cpu6502_read(cpu, (cpu->reg_pc + 1) & 0xFFFF); // Cycle 2
-	(void) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 3
-	(void) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 4
-	(void) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 5
+	(u0) cpu6502_read(cpu, cpu->reg_pc & 0xFFFF); // Cycle 1
+	(u0) cpu6502_read(cpu, (cpu->reg_pc + 1) & 0xFFFF); // Cycle 2
+	(u0) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 3
+	(u0) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 4
+	(u0) stack_read(cpu, (cpu->reg_sp--) & 0xFF);	// Cycle 5
 	u16 low_pc	= cpu6502_read(cpu, CPU6502_INTERRUPT_RESET_LW_ADDR); // Cycle 6
 	u16 high_pc	= cpu6502_read(cpu, (CPU6502_INTERRUPT_RESET_LW_ADDR + 1) & 0xFFFF); // Cycle 7
 	u16 carry	= 0;
 	cpu->reg_pc	= little_endian_solver(low_pc, high_pc, 0, &carry);
 }
 
-void cpu6502_init_manual(struct cpu6502 *cpu, u16 reg_pc)
+u0 cpu6502_init_manual(struct cpu6502 *cpu, u16 reg_pc)
 {
 	cpu->reg_a	= 0x00;
 	cpu->reg_x	= 0x00;
@@ -1183,7 +1191,7 @@ enum cpu6502_errno cpu6502_opcode_execute(struct cpu6502 *cpu)
 	return CPU6502_ERRNO_OK;
 }
 
-void cpu6502_interrupt_handle_request_if_any(struct cpu6502 *cpu)
+u0 cpu6502_interrupt_handle_request_if_any(struct cpu6502 *cpu)
 {
 	if (cpu->nmi_request) {
 		//printf("NMI\n");
@@ -1257,32 +1265,32 @@ u8 cpu6502_opcode_get_infos(u8 opcode, char **name, char **mode, u8 *mode_code)
 	return return_status;
 }
 
-u8	cpu6502_rega(struct cpu6502 *cpu)
+u8 cpu6502_rega(struct cpu6502 *cpu)
 {
 	return cpu->reg_a;
 }
 
-u8	cpu6502_regx(struct cpu6502 *cpu)
+u8 cpu6502_regx(struct cpu6502 *cpu)
 {
 	return cpu->reg_x;
 }
 
-u8	cpu6502_regy(struct cpu6502 *cpu)
+u8 cpu6502_regy(struct cpu6502 *cpu)
 {
 	return cpu->reg_y;
 }
 
-u8	cpu6502_regsp(struct cpu6502 *cpu)
+u8 cpu6502_regsp(struct cpu6502 *cpu)
 {
 	return cpu->reg_sp;
 }
 
-u8	cpu6502_regp(struct cpu6502 *cpu)
+u8 cpu6502_regp(struct cpu6502 *cpu)
 {
 	return cpu->reg_p;
 }
 
-u16	cpu6502_regpc(struct cpu6502 *cpu)
+u16 cpu6502_regpc(struct cpu6502 *cpu)
 {
 	return cpu->reg_pc;
 }

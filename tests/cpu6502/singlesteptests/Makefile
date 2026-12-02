@@ -1,35 +1,36 @@
 #----------------------------
-#	Bin Programs
-#----------------------------
-CC = gcc
-C_DEFINES = -DTESTS_SINGLESTEPTESTS
-CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
-#CA65 = ca65
-#LD65 = ld65
-
-#----------------------------
 #	   Folders
 #----------------------------
+
 
 #----------------------------
 #	   SOURCES
 #----------------------------
-SRC_PATH = ./../../../src
-EMULATOR_PATH = ./../../../emulators
-THIRDPARTY_PATH = ./../../../thirdparty
+ROOT_PATH = ./../../..
+SRC_PATH = $(ROOT_PATH)/src
+TESTS_PATH = $(ROOT_PATH)/tests
+THIRDPARTY_PATH = $(ROOT_PATH)/thirdparty
 
 SRC_CORE = \
-	$(SRC_PATH)/hardwares/cpu6502.c \
-	$(SRC_PATH)/hardwares/memory.c \
-	$(EMULATOR_PATH)/machine_test/machine_test.c
+	$(SRC_PATH)/chips/cpu6502.c \
+	$(SRC_PATH)/chips/memory.c \
+	$(TESTS_PATH)/machines/machine_test/machine_test.c
 
 SRC_THIRDPARTY = \
 	$(THIRDPARTY_PATH)/cJson/cJSON.c
 
 #----------------------------
+#	Bin Programs
+#----------------------------
+CC = gcc
+CINCLUDES = -I$(ROOT_PATH)
+CDEFINES = -DTESTS_SINGLESTEPTESTS
+CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
+
+#----------------------------
 #	   Files
 #----------------------------
-F_C_MAIN = singlesteptests
+F_CMAIN = singlesteptests
 
 #----------------------------
 #      Make Executables
@@ -37,4 +38,4 @@ F_C_MAIN = singlesteptests
 all: singlesteptests
 
 singlesteptests:
-	$(CC) $(C_DEFINES) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) $(SRC_THIRDPARTY) -o ./$(F_C_MAIN)
+	$(CC) $(CINCLUDES) $(CDEFINES) $(CFLAGS) $(F_CMAIN).c $(SRC_CORE) $(SRC_THIRDPARTY) -o ./$(F_CMAIN).bin

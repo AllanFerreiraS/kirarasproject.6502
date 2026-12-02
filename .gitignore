@@ -1,2 +1,20 @@
+# Because yes
 .git
-/tests/cpu6502/singlesteptests/v1/*.json
+
+# Ignore Temp and Bin files in the whole project
+*.*.swp
+*.bin
+
+# Ignore my VIM Sessions.
+Session.vim
+
+# Ignore JSON files used in SingleStepTests.
+# If you want to run the SingleStepTests or having access to the JSON files,
+#	please read the README.md in the singlesteptests path.
+/tests/cpu6502/singlesteptests/sources/6502/*
+/tests/cpu6502/singlesteptests/sources/nes6502/*
+
+/tests/cpu6502/klaus2m5_test/build
+
+/tests/nes/roms/*.*
+

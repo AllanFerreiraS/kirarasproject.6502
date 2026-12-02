@@ -1,13 +1,4 @@
 #----------------------------
-#	Bin Programs
-#----------------------------
-CC = gcc
-C_DEFINES = -DFRONTEND_DEBUGGER
-CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
-CA65 = ca65
-LD65 = ld65
-
-#----------------------------
 #	   Folders
 #----------------------------
 D_BUILD = ./build
@@ -21,34 +12,45 @@ $(MKDIRS):
 #----------------------------
 #	   SOURCES
 #----------------------------
-SRC_PATH = ./../../../src
-EMULATOR_PATH = ./../../../emulators
-FRONTEND_PATH = ./../../../frontend
+ROOT_PATH = ./../../..
+SRC_PATH = $(ROOT_PATH)/src
+TESTS_PATH = $(ROOT_PATH)/tests
+FRONTEND_PATH = $(ROOT_PATH)/frontend
 
 SRC_CORE = \
-	$(SRC_PATH)/hardwares/cpu6502.c \
-	$(SRC_PATH)/hardwares/memory.c \
-	$(EMULATOR_PATH)/machine_test/machine_test.c
+	$(SRC_PATH)/chips/cpu6502.c \
+	$(SRC_PATH)/chips/memory.c \
+	$(TESTS_PATH)/machines/machine_test/machine_test.c
 
 SRC_FRONTEND = \
 	$(FRONTEND_PATH)/terminal_ui/terminal_ui.c \
 	$(FRONTEND_PATH)/debugger/debugger.c \
 	$(FRONTEND_PATH)/disassemble/disassemble.c
 
-
 #----------------------------
 #	   Files
 #----------------------------
-F_C_MAIN = test_debugger
+F_C_MAIN = debugger_test
 F_ROM_1 = rom_1
+
+#----------------------------
+#	Bin Programs
+#----------------------------
+CC = gcc
+CINCLUDES = -I$(ROOT_PATH)
+C_DEFINES = -DFRONTEND_DEBUGGER
+CFLAGS = -Wall -Wextra -g -fsanitize=address -Iprocessor
+CA65 = ca65
+LD65 = ld65
+
 
 #----------------------------
 #      Make Executables
 #----------------------------
-all: test_debugger rom_1
+all: debugger_test rom_1
 
-test_debugger: $(MKDIRS)
-	$(CC) $(C_DEFINES) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) $(SRC_FRONTEND) -o $(D_BUILD)/$(F_C_MAIN)
+debugger_test: $(MKDIRS)
+	$(CC) $(CINCLUDES) $(C_DEFINES) $(CFLAGS) $(F_C_MAIN).c $(SRC_CORE) $(SRC_FRONTEND) -o $(D_BUILD)/$(F_C_MAIN).bin
 
 rom_1: $(MKDIRS)
 	$(CA65) -l $(D_ROMS)/$(F_ROM_1).lst $(D_ROMS)/$(F_ROM_1).ca65

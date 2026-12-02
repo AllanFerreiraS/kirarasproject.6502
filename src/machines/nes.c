@@ -1,4 +1,4 @@
-#include "./nes.h"
+#include "./../../include/machines/nes.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

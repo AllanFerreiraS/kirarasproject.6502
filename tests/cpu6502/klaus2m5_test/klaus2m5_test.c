@@ -1,6 +1,26 @@
-#include "./../../../emulators/machine_test/machine_test.h"
-#include "./../../../frontend/disassemble/disassemble.h"
-#include "./../../../include/utils.h"
+/*
+ * klaus2m5_test.c The Klaus2m5 Test
+ *
+ * The purpose of the klaus2m5_test is the test the 6502 cpu as a whole.
+ * For this test, we have three roms:
+ * - 6502_functional_test.bin (General Test, legal opcodes only)
+ * - 6502_interrupt_test.bin (Test BRK, IRQ and NMI)
+ * - 6502_decimal_test.bin (Test the Decimal Mode)
+ *
+ * Run the rom of your choice.
+ * If success, it will show the success message.
+ * If fail, it will show the fail message, and the last PC (program counter) executed.
+ *	Search the PC value in the rom .list file to see what caused the error.
+ * For more informations, please check the Klaus2m5 github page.
+ *
+ * Sources:
+ * - 6502_65C02_functional_tests by Klaus2m5: https://github.com/Klaus2m5/6502_65C02_functional_tests
+ *
+ */
+
+#include "./tests/machines/machine_test/machine_test.h"
+#include "./frontend/disassemble/disassemble.h"
+#include "./include/utils.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -27,8 +47,8 @@ int main (int argc, const char *argv[])
 	u16			previous_opcode = 0;
 	u64			counter = 0;
 	i8 			test_type = -1;
-	struct cpu6502 		cpu;
-	struct memory		mem;
+	struct cpu6502 		cpu = {0};
+	struct memory		mem = {0};
 	struct machine_test	emulator = { .cpu = cpu, .ram = mem };
 	enum   memory_errno ramstatus;
 	enum   cpu6502_errno cpustatus;
@@ -72,6 +92,8 @@ int main (int argc, const char *argv[])
 		fprintf(stderr, "%s Bus Read and/or Bus Write pointers are NULL\n", KLAUS_LABEL_ERROR);
 		exit(EXIT_FAILURE);
 	}
+
+	emulator.cpu.derivative = CPU6502_DERIVATIVE_6502;
 
 	cpu6502_init_manual(&(emulator.cpu), PC_ADDR);
 	printf("Testing...\n");

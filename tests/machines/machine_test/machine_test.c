@@ -1,3 +1,20 @@
+/*
+ * machine_test.c - For my first basic tests
+ *
+ * The machine_test simulates a basic bus with no address mapping.
+ * It was created to be used in the following tests:
+ * - singlesteptests.c
+ * - klaus2m5_test.c
+ * - debugger.c
+ *
+ * For the singlesteptests, the TESTS_SINGLESTEPTESTS is defined and the global
+ * variables 'c_cycles' and 'c_cycles_i' are used to store cycles-by-cycles logs
+ * to be compared later by the singlesteptests.
+ * For the kalus2m5 test, TESTS_SINGLESTEPTESTS is not defined.
+ * For debugger test, FRONTEND_DEBUGGER is defined, so the frontend debugger can be used.
+ *
+ */
+
 #include "./machine_test.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -10,35 +27,36 @@
 u16 c_cycles[3 * 256] = {0};
 u16 c_cycles_i = 0;
 
-
-enum memory_errno machine_test_prepare_memory(struct machine_test *emulator, const char *rom, u16 memory_start)
+enum memory_errno machine_test_prepare_memory(struct machine_test *machine, const char *rom, u16 memory_start)
 {
 	enum memory_errno ramstatus;
-	ramstatus = memory_alloc(&(emulator->ram), MEMORY_TYPE_RAM, MEMORY_TARGET_PGR, U16_SIZE);
+	u8 file_offset = 0;
+	ramstatus = memory_alloc(&(machine->ram), MEMORY_TYPE_RAM, MEMORY_TARGET_PGR, U16_SIZE);
 	if (ramstatus != MEMORY_ERRNO_OK)
 		return ramstatus;
 
-	ramstatus = memory_rom_burn(&(emulator->ram), rom, memory_start);
+	ramstatus = memory_rom_burn(&(machine->ram), rom, file_offset, memory_start);
 	return ramstatus;
 }
 
-enum cpu6502_errno machine_test_prepare_cpu6502(struct machine_test *emulator)
+enum cpu6502_errno machine_test_prepare_cpu6502(struct machine_test *machine)
 {
 	enum cpu6502_errno cpustatus;
-	cpustatus = cpu6502_bus_prepare(&(emulator->cpu), machine_test_read, machine_test_write, emulator);
+	cpustatus = cpu6502_bus_prepare(&(machine->cpu), machine_test_read, machine_test_write, machine);
+
 	return cpustatus;
 }
 
 
 
 #ifdef FRONTEND_DEBUGGER
-u8 machine_test_monitor_run(struct machine_test *emulator, u8 step_by_step, const char *rom, u16 memory_start)
+u8 machine_test_monitor_run(struct machine_test *machine, u8 step_by_step, const char *rom, u16 memory_start)
 {
 	u8 return_status = true;
 	enum memory_errno ramstatus;
 	struct disasm_list asm_list;
 
-	ramstatus = machine_test_prepare_memory(emulator, rom, memory_start);
+	ramstatus = machine_test_prepare_memory(machine, rom, memory_start);
 	if (ramstatus == MEMORY_ERRNO_ALLOC_FAILED) {
 		fprintf(stderr, "%s Memory allocation failed.\n", MACHINE_TEST_LABEL_ERROR);
 		return_status = false;
@@ -62,7 +80,7 @@ u8 machine_test_monitor_run(struct machine_test *emulator, u8 step_by_step, cons
 	}
 
 	enum cpu6502_errno cpustatus;
-	cpustatus = machine_test_prepare_cpu6502(emulator);
+	cpustatus = machine_test_prepare_cpu6502(machine);
 	if (cpustatus == CPU6502_ERRNO_BUS_FUNCTION_NULL) {
 		fprintf(stderr, "%s Bus Read and/or Bus Write pointers are NULL\n", MACHINE_TEST_LABEL_ERROR);
 		return_status = false;
@@ -70,7 +88,7 @@ u8 machine_test_monitor_run(struct machine_test *emulator, u8 step_by_step, cons
 	}
 
 
-	asm_list = disasm(emulator->ram.data, emulator->ram.size);
+	asm_list = disasm(machine->ram.data, machine->ram.size);
 
 	if (asm_list.head == NULL) {
 		fprintf(stderr, "%s asm_list is null.\n", MACHINE_TEST_LABEL_ERROR);
@@ -79,29 +97,29 @@ u8 machine_test_monitor_run(struct machine_test *emulator, u8 step_by_step, cons
 
 	}
 
-	cpu6502_init(&(emulator->cpu), CPU6502_POWER_UP);
+	cpu6502_init(&(machine->cpu), CPU6502_POWER_UP);
 	debugger_terminal_prepare();
-	debugger_terminal_run(&(emulator->cpu), &(emulator->ram), &asm_list, step_by_step);
+	debugger_terminal_run(&(machine->cpu), &(machine->ram), &asm_list, step_by_step);
 	while(1) {
 
-		cpu6502_opcode_execute(&(emulator->cpu));
-		debugger_terminal_run(&(emulator->cpu), &(emulator->ram), &asm_list, step_by_step);
-		cpu6502_interrupt_handle_request_if_any(&(emulator->cpu));
+		cpu6502_opcode_execute(&(machine->cpu));
+		debugger_terminal_run(&(machine->cpu), &(machine->ram), &asm_list, step_by_step);
+		cpu6502_interrupt_handle_request_if_any(&(machine->cpu));
 	}
 	debugger_terminal_finish();
 
 stop_running:
-	memory_free(&(emulator->ram));
+	memory_free(&(machine->ram));
 	return return_status;
 }
 #endif
 
-u8 machine_test_run(struct machine_test *emulator, const char *rom, u16 memory_start)
+u8 machine_test_run(struct machine_test *machine, const char *rom, u16 memory_start)
 {
 	u8 return_status = true;
 
 	enum memory_errno ramstatus;
-	ramstatus = machine_test_prepare_memory(emulator, rom, memory_start);
+	ramstatus = machine_test_prepare_memory(machine, rom, memory_start);
 	if (ramstatus == MEMORY_ERRNO_ALLOC_FAILED) {
 		fprintf(stderr, "%s Memory allocation failed.\n", MACHINE_TEST_LABEL_ERROR);
 		return_status = false;
@@ -125,30 +143,30 @@ u8 machine_test_run(struct machine_test *emulator, const char *rom, u16 memory_s
 	}
 
 	enum cpu6502_errno cpustatus;
-	cpustatus = machine_test_prepare_cpu6502(emulator);
+	cpustatus = machine_test_prepare_cpu6502(machine);
 	if (cpustatus == CPU6502_ERRNO_BUS_FUNCTION_NULL) {
 		fprintf(stderr, "%s Bus Read and/or Bus Write pointers are NULL\n", MACHINE_TEST_LABEL_ERROR);
 		return_status = false;
 		goto stop_running;
 	}
 
-	cpu6502_init(&(emulator->cpu), CPU6502_POWER_UP);
+	cpu6502_init(&(machine->cpu), CPU6502_POWER_UP);
 	while(1) {
-		cpu6502_opcode_execute(&(emulator->cpu));
-		cpu6502_interrupt_handle_request_if_any(&(emulator->cpu));
+		cpu6502_opcode_execute(&(machine->cpu));
+		cpu6502_interrupt_handle_request_if_any(&(machine->cpu));
 	}
 
 stop_running:
-	memory_free(&(emulator->ram));
+	memory_free(&(machine->ram));
 	return return_status;
 }
 
-u8 machine_test_read(void *emulator_void, u16 address)
+u8 machine_test_read(u0 *machine_void, u16 address)
 {
-	struct machine_test *emulator = emulator_void;
+	struct machine_test *machine = machine_void;
 	u8 data = 0;
 
-	data = memory_read(&(emulator->ram), address);
+	data = memory_read(&(machine->ram), address);
 
 	#ifdef TESTS_SINGLESTEPTESTS
 		c_cycles[c_cycles_i++] = address;
@@ -158,11 +176,11 @@ u8 machine_test_read(void *emulator_void, u16 address)
 	return data;
 }
 
-void machine_test_write(void *emulator_void, u16 address, u8 data)
+u0 machine_test_write(u0 *machine_void, u16 address, u8 data)
 {
-	struct machine_test *emulator = emulator_void;
+	struct machine_test *machine = machine_void;
 
-	memory_write(&(emulator->ram), address, data);
+	memory_write(&(machine->ram), address, data);
 
 	#ifdef TESTS_SINGLESTEPTESTS
 		c_cycles[c_cycles_i++] = address;
@@ -170,8 +188,8 @@ void machine_test_write(void *emulator_void, u16 address, u8 data)
 		c_cycles[c_cycles_i++] = CPU6502_FLAG_WRITE;
 	#else
 		if (address == 0xBFFC) {
-			emulator->cpu.irq_pin = ((data & 1) > 0) ? CPU6502_IRQ_LOW : CPU6502_IRQ_HIGH;
-			emulator->cpu.nmi_pin = (((data >> 1) & 1) > 0) ? CPU6502_NMI_LOW : CPU6502_NMI_HIGH;
+			machine->cpu.irq_pin = ((data & 1) > 0) ? CPU6502_IRQ_LOW : CPU6502_IRQ_HIGH;
+			machine->cpu.nmi_pin = (((data >> 1) & 1) > 0) ? CPU6502_NMI_LOW : CPU6502_NMI_HIGH;
 		}
 	#endif
 }
